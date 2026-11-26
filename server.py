@@ -8,8 +8,10 @@ import asyncio
 import datetime as dt
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 import traceback
 
 from aiohttp import web
@@ -17,9 +19,12 @@ from telethon import functions
 
 import onboarding
 import tracker as t
+import updater
 
 lock = asyncio.Lock()
-state = {"client": None, "sweeping": False, "last_error": None, "alerted": False, "offline": False, "retry_at": None}
+state = {"client": None, "sweeping": False, "last_error": None, "alerted": False, "offline": False, "retry_at": None,
+         "update": None, "update_at": 0.0}
+UPDATE_CHECK_S = 6 * 3600   # look for new code on GitHub every 6 hours (and when Settings opens, at most hourly)
 OFFLINE_RETRY = dt.timedelta(minutes=2)
 CHECK_LIMIT_S = 20 * 60   # a whole check; a stuck one must never block the next
 
@@ -110,7 +115,8 @@ async def get_items(_):
                               "chats": t.jload("chats.json", {}), "last_run": t.jload("last_run.json", None),
                               "every_min": t.CFG["sweep_every_min"],
                               "sweeping": state["sweeping"], "last_error": state["last_error"],
-                              "offline": state["offline"], "me": t.LABEL, "setup": not t.CFG.get("setup_done")})
+                              "offline": state["offline"], "me": t.LABEL, "setup": not t.CFG.get("setup_done"),
+                              "update_available": (state["update"] or {}).get("state") in ("behind", "diverged")})
 
 
 async def patch_item(request):
@@ -256,6 +262,35 @@ async def test_ai(_):
     return web.json_response({"ok": ok, "message": line if ok else "The AI didn't answer. Check that you're logged in, then try again."})
 
 
+# ---------- updates (Settings › Updates) ----------
+
+async def refresh_update(fetch=True):
+    state["update"] = await asyncio.get_running_loop().run_in_executor(None, updater.status, fetch)
+    state["update_at"] = time.time()
+    return state["update"]
+
+
+async def get_update(request):
+    fresh = request.query.get("refresh") == "1" or time.time() - state["update_at"] > 3600
+    return web.json_response(await refresh_update() if fresh else state["update"] or await refresh_update())
+
+
+async def post_update(request):
+    """Update the code from GitHub, then restart: the LaunchAgent starts the board again with the new code."""
+    if state["sweeping"]:
+        raise web.HTTPConflict(text="A check is running. Try again in a minute.")
+    body = await request.json()
+    try:
+        st = await asyncio.get_running_loop().run_in_executor(None, updater.apply, bool(body.get("replace")))
+    except updater.Blocked as e:
+        raise web.HTTPConflict(text=str(e))
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        raise web.HTTPInternalServerError(text=f"The update didn't finish: {e}")
+    state["update"], state["update_at"] = st, time.time()
+    asyncio.get_running_loop().call_later(1.0, os.kill, os.getpid(), signal.SIGTERM)   # clean stop, KeepAlive restarts
+    return web.json_response({"ok": True, "restarting": True})
+
+
 async def sweep():
     if state["sweeping"] or not t.CFG.get("setup_done"):
         return
@@ -328,19 +363,39 @@ async def scheduler():
         waiting_for_network = state["offline"] and dt.datetime.now(dt.timezone.utc) < state["retry_at"]
         if t.CFG.get("auto_sweep") and due and not state["sweeping"] and not waiting_for_network:
             await limited_sweep()
+        if time.time() - state["update_at"] > UPDATE_CHECK_S:
+            try:
+                await refresh_update()
+            except Exception as e:
+                t.log(f"update check failed: {e}")
         await asyncio.sleep(60)
+
+
+def reopen_setup(why):
+    """The Telegram keys or login are gone (deleted, logged out on the phone): show setup again instead of failing."""
+    t.log(f"{why}; open the board to set it up again")
+    mine = json.load(open(t.SETTINGS))
+    mine["setup_done"] = False
+    tmp = t.SETTINGS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(mine, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, t.SETTINGS)
+    t.reload_settings()
 
 
 async def on_start(app):
     t.lock_down_logins()
+    if t.CFG.get("setup_done") and not t.has_telegram_keys():
+        reopen_setup("Telegram app keys are missing")
     if t.CFG.get("setup_done"):
         state["client"] = t.make_client()
         try:   # the board also starts while the laptop is offline; it connects on the first check
             c = await ensure_connected()
             if not await asyncio.wait_for(c.is_user_authorized(), 30):
-                t.log("Telegram login is gone; open the board to log in again")
-                _save = json.load(open(t.SETTINGS)); _save["setup_done"] = False
-                json.dump(_save, open(t.SETTINGS, "w"), indent=2); t.reload_settings()
+                await c.disconnect()
+                state["client"] = None
+                reopen_setup("Telegram login is gone")
         except Offline as e:
             went_offline(e)
     else:
@@ -367,6 +422,8 @@ def main():
     app.router.add_get("/api/folders", get_folders)
     app.router.add_post("/api/settings/test-ai", test_ai)
     onboarding.register(app, state, ensure_connected)
+    app.router.add_get("/api/update", get_update)
+    app.router.add_post("/api/update", post_update)
     app.on_startup.append(on_start)
     app.on_cleanup.append(on_stop)
     web.run_app(app, host="127.0.0.1", port=t.CFG["port"], print=lambda *_: None)

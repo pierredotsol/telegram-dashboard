@@ -36,10 +36,13 @@ The board starts by itself whenever you log in to your Mac, at http://localhost:
 - **Only your browser on this Mac:** the board listens on localhost only and blocks requests from other websites. It is made for a Mac with one user; other users of the same Mac could reach localhost.
 
 ## Update
+When there's a new version, the sidebar shows **Update Available** (on the phone, a dot on Settings). Open Settings and click **Update Now**: the board updates and restarts in a few seconds. Your settings, rules, cards and logins stay as they are.
+
+No Updates section in your Settings yet? Then your copy is older than the Update button. Run this once in Terminal, and the button does it from then on:
+
 ```bash
-cd ~/telegram-dashboard && git pull && .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt && launchctl kickstart -k gui/$(id -u)/$(.venv/bin/python -c "import json; print(json.load(open('settings.json'))['launch_agent'])")
+cd ~/telegram-dashboard && git fetch -q && git reset -q --hard origin/main && .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt && launchctl kickstart -k gui/$(id -u)/$(.venv/bin/python -c "import json; print(json.load(open('settings.json'))['launch_agent'])")
 ```
-Your settings, rules, cards and logins are never part of the code, so updates don't touch them.
 
 ## Remove
 1. Stop it: `launchctl bootout gui/$(id -u)/<launch_agent from settings.json>`, then delete `~/Library/LaunchAgents/<launch_agent>.plist`.

@@ -241,7 +241,15 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
 .hint.bad { color: var(--urgent); }
 
 /* settings: grouped rows like iOS Settings, autosave (settings.md, entering-data.md) */
-.side .settings-btn { margin-top: auto; }
+.side .settings-btn { margin-top: auto; }   /* pinned to the bottom of the sidebar */
+.side .update-btn { margin-top: auto; color: var(--accent); font-weight: 600; }
+.side .update-btn .sym { color: var(--accent); }
+.side .update-btn:not([hidden]) + .settings-btn { margin-top: 0; }
+.s-row > .s-val { flex: 1; min-width: 0; text-align: right; color: var(--label-2); }   /* values sit on the right, like iOS Settings */
+.s-changes { margin: .25rem 0 .75rem; padding-left: 1.25rem; line-height: 1.5; }
+.s-changes li + li { margin-top: .25rem; }
+.has-dot { position: relative; }
+.has-dot::after { content: ""; position: absolute; top: .45rem; right: .45rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--glass); }
 .p-only { display: none; }
 .s-title { margin: 0; font-size: 1.0625rem; font-weight: 650; }
 .s-group { border-radius: 14px; background: var(--fill); margin: 0 0 .5rem; overflow: hidden; }
@@ -339,6 +347,7 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
     <h1>To-dos</h1>
     <p class="status" id="status" aria-live="polite">Loading…</p>
     <nav id="nav"></nav>
+    <button class="nav-item press update-btn" id="openUpdate" hidden></button>
     <button class="nav-item press settings-btn" id="openSettings" title="Settings (⌘,)"></button>
   </aside>
   <section class="board-wrap" aria-labelledby="boardTitle">
@@ -381,6 +390,7 @@ const COLS = [
 /* SF Symbols-style glyphs */
 const OUT = {
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  update: '<circle cx="12" cy="12" r="8"/><path d="M12 8v7.5M8.8 12.6 12 15.8l3.2-3.2"/>',
   board: '<rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.5"/><rect x="15.5" y="4.5" width="5" height="12" rx="1.5"/>',
   your_move: '<circle cx="12" cy="12" r="8"/>',
   in_progress: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none"/>',
@@ -643,7 +653,12 @@ async function load() {
   catch { setStatus("The board's server isn't running on this Mac.", true); }
 }
 function setStatus(text, bad) { for (const id of ["status", "pstatus"]) { const s = $(id); s.textContent = text; s.className = "status" + (id === "pstatus" ? " p-status" : "") + (bad ? " bad" : ""); } }
-function render() { renderStatus(); renderNav(); renderBoard(); renderInsp(); }
+function render() { renderStatus(); renderNav(); renderBoard(); renderInsp(); renderUpdateHint(); }
+function renderUpdateHint() {   /* quiet hint, never a popup (feedback.md): sidebar item on desktop, a dot on the phone */
+  $("openUpdate").hidden = !data.update_available;
+  $("openSettingsPhone").classList.toggle("has-dot", !!data.update_available);
+  $("openSettingsPhone").setAttribute("aria-label", data.update_available ? "Settings, update available" : "Settings");
+}
 
 function renderStatus() {
   const lr = data.last_run, btn = $("check");
@@ -972,9 +987,62 @@ async function openSettings() {
   };
   const aiRow = el("div", "s-ai"); aiRow.append(seg, test);
   sc.append(el("h3", "i-h", "AI"), aiRow, aiFoot, el("p", "s-foot", "Changes apply from the next check."));
+  const upd = el("section"); upd.setAttribute("aria-label", "Updates");
+  if (data.update_available) sc.prepend(upd); else sc.append(upd);
+  updatesSection(upd);
 
   d.replaceChildren(el("div", "grabber"), bar, sc);
 }
+function updatesSection(box, refresh) {
+  const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+  const LABEL = { current: "Up to date", behind: "New version available", diverged: "New version available",
+                  ahead: "Ahead of GitHub", offline: "Can't reach GitHub", unavailable: "Not available" };
+  const draw = (st) => {
+    const g = el("div", "s-group"), foot = el("p", "s-foot"), row = el("div", "ob-actions");
+    g.append(sRow("Installed", el("span", "s-val", when(st.installed_at) || "Unknown")), sRow("Status", el("span", "s-val", LABEL[st.state] || "Checking…")));
+    const parts = [el("h3", "i-h", "Updates"), g];
+    const isNew = st.state === "behind" || st.state === "diverged";
+    if (isNew && st.changes && st.changes.length) {
+      const ul = el("ul", "s-changes"); for (const c of st.changes.slice(0, 5)) ul.append(linked("li", null, c)); parts.push(ul);
+    }
+    if (isNew) {
+      const go = el("button", "btn-primary press", "Update Now");
+      foot.textContent = "Only the board's code changes. Your settings, rules, cards and logins stay as they are.";
+      let confirmed = st.state !== "diverged";
+      go.onclick = async () => {
+        if (!confirmed) {   /* GitHub's history was rewritten: say what happens, then a second click */
+          confirmed = true; go.textContent = "Update Anyway";
+          foot.textContent = "GitHub's version replaces this copy's code. Your settings, rules, cards and logins stay as they are.";
+          return;
+        }
+        go.disabled = true; row.replaceChildren(el("p", "ob-wait", "Updating. The board restarts in a few seconds."));
+        try { await api("/api/update", { method: "POST", body: JSON.stringify({ replace: st.state === "diverged" }) }); }
+        catch (e) { foot.textContent = e.message; foot.className = "s-foot bad"; row.replaceChildren(go); go.disabled = false; return; }
+        waitForRestart();
+      };
+      row.append(go);
+    } else {
+      const check = el("button", "btn-plain press", "Check Now");
+      check.onclick = () => updatesSection(box, true);
+      if (st.message) foot.textContent = st.message;
+      else if (st.state === "ahead") foot.textContent = "This copy has changes that aren't on GitHub yet.";
+      row.append(check);
+    }
+    parts.push(row, foot);
+    box.replaceChildren(...parts);
+  };
+  draw({ state: "checking" });
+  api("/api/update" + (refresh ? "?refresh=1" : "")).then(draw).catch((e) => draw({ state: "offline", message: e.message }));
+}
+async function waitForRestart() {   /* the server stops and the LaunchAgent starts it with the new code */
+  await new Promise((r) => setTimeout(r, 2500));
+  for (let i = 0; i < 60; i++) {
+    try { await api("/api/items"); location.reload(); return; } catch { await new Promise((r) => setTimeout(r, 1000)); }
+  }
+  location.reload();
+}
+$("openUpdate").onclick = openSettings;
+$("openUpdate").append(sym(OUT.update), el("span", null, "Update Available"));
 $("settings").addEventListener("close", () => { flushSaves(); $("settings").replaceChildren(); });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
 swipeToClose($("settings"), () => $("settings").close());
