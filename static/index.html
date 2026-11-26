@@ -21,7 +21,7 @@
   --sep: rgba(60, 60, 67, .14);
   --fill: rgba(120, 120, 128, .12);
   --fill-strong: rgba(120, 120, 128, .2);
-  --accent: #2E5BFF;         /* rings, selection, new: brand blue */
+  --accent: #2850E6;         /* text links and rings: 5.4:1 on sheets (brand #2E5BFF stays on buttons via --sel) */
   --sel: #2E5BFF;            /* white 5.18:1 */
   --field: #FFFFFF;
   --bubble-in: rgba(120, 120, 128, .16);
@@ -208,7 +208,6 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
 .note:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .note svg { width: 1.1rem; height: 1.1rem; flex: none; margin-top: .2rem; color: var(--label-2); }
 .note textarea { flex: 1; min-width: 0; border: 0; background: transparent; resize: none; overflow: hidden; outline: none; padding: 0; line-height: 1.5; min-height: 1.5rem; color: var(--label); }
-.note textarea::placeholder { color: var(--label-2); }
 .i-latest .dot { position: relative; top: -.1rem; }
 .i-h { font-size: var(--cap); font-weight: 650; color: var(--label-2); margin: 1.5rem 0 .6rem; }
 .i-more { border-top: .5px solid var(--sep); }
@@ -230,7 +229,8 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
 .bubble.sent { margin-left: auto; background: var(--bubble-out); color: #FFFFFF; border-bottom-right-radius: .35rem; }
 .from { font-size: var(--cap); color: var(--label-2); margin: 0 0 0 .8rem; }
 .stamp { align-self: flex-end; font-size: var(--cap); color: var(--label-2); margin-right: .3rem; }
-.dismiss { margin: 2rem 0 0; font-size: var(--sub); color: var(--label-2); text-decoration: underline; }
+.dismiss { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 1.5rem 0 0; padding: 0 1rem; border-radius: 999px; background: var(--fill); color: var(--label); font-weight: 600; }   /* 44 pt (accessibility.md) */
+.dismiss:hover { background: var(--fill-strong); }
 .composer-wrap { margin: 0 0 1.5rem; }
 .composer { border-radius: 24px; padding: .4rem .4rem .4rem 1rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; background: var(--field); box-shadow: 0 0 0 .5px var(--sep), 0 4px 16px rgba(20, 30, 60, .10); }
 .composer textarea { border: 0; background: transparent; resize: none; overflow: hidden; padding: .4rem 0; line-height: 1.4; max-height: 40vh; min-height: 1.6rem; outline: none; color: var(--label); font-size: var(--sub); }
@@ -249,15 +249,15 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
 .s-row { display: flex; align-items: center; gap: 1rem; min-height: 2.9rem; padding: .3rem 1rem; }
 .s-row + .s-row { border-top: .5px solid var(--sep); }
 .s-row > span { flex: none; }
-.s-row input, .s-row select { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--label-2); text-align: right; outline: none; font: inherit; padding: .3rem 0; }
+.s-row input, .s-row select { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--label); text-align: right; outline: none; font: inherit; padding: .3rem 0; }
 .s-row select { cursor: pointer; text-align-last: right; }
 .s-text { display: block; width: 100%; border: 0; background: transparent; color: var(--label); font: inherit; line-height: 1.5; padding: .75rem 1rem; min-height: 5.5rem; resize: none; overflow: hidden; outline: none; }
-.s-text::placeholder, .s-row input::placeholder { color: var(--label-2); opacity: .7; }
+::placeholder { color: var(--label-2); opacity: 1; }   /* 5.6:1 light, 7.7:1 dark */
 .s-foot { margin: 0 .25rem 1.75rem; color: var(--label-2); line-height: 1.45; }
 .s-foot.bad { color: var(--urgent); }
 .s-ai { display: flex; align-items: center; gap: .75rem; margin: 0 0 .5rem; }
 .s-ai .seg { margin-left: 0; }
-.s-ai .seg button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.seg button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .s-test { margin-left: auto; padding: .45rem 1rem; min-height: 2.25rem; border-radius: 999px; background: var(--fill-strong); font-weight: 600; }
 
 /* first-run setup: one short step at a time (onboarding.md, managing-accounts.md) */
@@ -277,7 +277,6 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
 .ob-done .ob-actions { justify-content: center; }
 .ob-err { margin: .75rem .25rem 0; color: var(--urgent); line-height: 1.45; }
 .ob-ok { margin: .75rem .25rem 0; color: var(--label); line-height: 1.45; }
-.ob .s-row input { color: var(--label); }
 .ob-wait { display: flex; align-items: center; gap: .6rem; color: var(--label-2); margin: 1rem .25rem 0; }
 .ob-wait::before { content: ""; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--fill-strong); border-top-color: var(--accent); animation: ob-spin .8s linear infinite; }
 @keyframes ob-spin { to { transform: rotate(360deg); } }
@@ -319,7 +318,8 @@ a.link { color: var(--accent); text-decoration: underline; text-underline-offset
   @keyframes sheet-up { from { transform: translateY(100%); } }
   .grabber { display: block; width: 2.4rem; height: .32rem; border-radius: 999px; background: var(--fill-strong); margin: .45rem auto 0; flex: none; }
   .insp-bar { padding: .35rem .75rem .5rem; }
-  .seg button { min-height: 2.5rem; padding: .3rem .55rem; }
+  .seg button { min-height: 2.75rem; padding: .3rem .55rem; }
+  .s-test { min-height: 2.75rem; }
   .send { width: 2.75rem; height: 2.75rem; }
   .tabbar { display: flex; position: fixed; left: 1rem; right: 1rem; bottom: calc(.6rem + env(safe-area-inset-bottom)); z-index: 5; padding: 5px; border-radius: 999px; }
   .tabbar button { flex: 1; min-height: 3.35rem; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem; font-size: 1rem; font-weight: 600; color: var(--label-2); position: relative; }
@@ -499,7 +499,7 @@ function obShell(title, why, body, actions) {
   if (OB.step > 0 && OB_STEPS[OB.step] !== "login") { const back = el("button", "btn-plain press", "Back"); back.onclick = () => { OB.step -= 1; obRender(); }; row.append(back); }
   row.append(...actions);
   wrap.append(row);
-  d.replaceChildren(el("div", "grabber"), wrap);
+  d.replaceChildren(wrap);   /* no grabber: setup can't be dismissed */
   const first = wrap.querySelector("input:not([type=hidden])"); if (first && !isPhone()) first.focus();
 }
 async function obCall(btn, err, fn) {
@@ -515,6 +515,8 @@ function obRender() {
     steps.append(li1, el("li", null, "Click “API development tools” and create an app. Any name works."), el("li", null, "Copy the two values here."));
     const g = el("div", "s-group"), [r1, id] = obInput("api_id", { placeholder: "12345678", inputmode: "numeric" }), [r2, hash] = obInput("api_hash", { type: "password", placeholder: "32 letters and digits" });
     g.append(r1, r2);
+    const valid = () => { go.disabled = !(/^\d{4,}$/.test(id.value.trim()) && /^[0-9a-f]{32}$/i.test(hash.value.trim())); };
+    id.oninput = hash.oninput = valid; valid();
     go.onclick = () => obCall(go, err, async () => { await api("/api/setup/keys", { method: "POST", body: JSON.stringify({ api_id: id.value, api_hash: hash.value }) }); obNext(); });
     obShell("Connect Telegram", "The board reads your chats with your own Telegram account. Telegram needs an app key for that, once. It stays on this Mac.", [steps, g, err], [go]);
   } else if (step === "login" && OB.info.me) {
@@ -576,7 +578,11 @@ function obAi(go, err) {
     msg.replaceChildren(avail[ai] ? el("p", "ob-why", ai === "claude" ? "A Claude page opens in your browser. Approve it, then come back here." : "A ChatGPT page opens in your browser. Approve it, then come back here.")
       : (() => { const p = el("p", "ob-err"); p.append(names[ai] + " isn't installed on this Mac. ", Object.assign(el("a", "link", "Install it"), { href: ai === "claude" ? "https://docs.claude.com/en/docs/claude-code" : "https://developers.openai.com/codex", target: "_blank", rel: "noopener" }), ", then reload this page."); return p; })());
   };
-  for (const key of ["claude", "codex"]) { const b = el("button", "press", names[key]); b.dataset.ai = key; b.onclick = () => { ai = key; paint(); }; seg.append(b); }
+  for (const key of ["claude", "codex"]) {
+    const b = el("button", "press", names[key]); b.dataset.ai = key; b.onclick = () => { ai = key; paint(); };
+    if (!avail[key]) { b.setAttribute("aria-disabled", "true"); b.setAttribute("aria-label", names[key] + ", not installed"); }
+    seg.append(b);
+  }
   const finish = async () => {
     msg.replaceChildren(el("p", "ob-wait", "Checking the connection…"));
     const r = await api("/api/settings/test-ai", { method: "POST", body: "{}" });
@@ -605,7 +611,9 @@ function obAi(go, err) {
   tokG.append(tr); paste.append(el("summary", null, "Use a token instead"), el("p", "ob-why", "Run claude setup-token in Terminal and paste the token here."), tokG, useTok);
   useTok.onclick = () => obCall(useTok, err, async () => { await api("/api/setup/ai/token", { method: "POST", body: JSON.stringify({ token: tok.value }) }); finish(); });
   paint();
-  obShell("Your AI", "Your own Claude or ChatGPT subscription writes the cards. No API key, no extra cost.", [seg, msg, err], [loginBtn]);
+  const missing = ["claude", "codex"].filter((k) => !avail[k]).map((k) => names[k]);
+  const note = missing.length ? el("p", "s-foot", `${missing.join(" and ")} isn't installed on this Mac.`) : null;
+  obShell("Your AI", "Your own Claude or ChatGPT subscription writes the cards. No API key, no extra cost.", [seg, ...(note ? [note] : []), msg, err], [loginBtn]);
   if (ai === "claude") $("onboard").querySelector(".ob").insertBefore(paste, $("onboard").querySelector(".ob-actions").nextSibling);
 }
 
@@ -626,7 +634,7 @@ function obDone(aiName) {   /* setup finished: confirm, then open the board by i
   const row = el("div", "ob-actions"); row.append(open);
   tick();
   wrap.append(check, el("h2", null, "You're all set"), line, row, err);
-  d.replaceChildren(el("div", "grabber"), wrap);
+  d.replaceChildren(wrap);
   timer = setInterval(() => { n -= 1; if (n <= 0) go(); else tick(); }, 1000);
 }
 
@@ -739,11 +747,12 @@ $("sheet").addEventListener("close", () => { if ($("sheet").open) return;
   flushSaves();   /* a late close event must not wipe a sheet that was opened again */
   selected = null; $("sheet").replaceChildren(); renderBoard(); });
 $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeInsp(); });   /* click on the dimmed backdrop */
-(() => {   /* phone: swipe down on the top of the sheet to dismiss */
+function swipeToClose(d, close) {   /* phone: swipe down on the top of a sheet to dismiss it (sheets.md) */
   let y0 = null;
-  $("sheet").addEventListener("touchstart", (e) => { y0 = e.target.closest(".insp-bar, .grabber") ? e.touches[0].clientY : null; }, { passive: true });
-  $("sheet").addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) closeInsp(); y0 = null; }, { passive: true });
-})();
+  d.addEventListener("touchstart", (e) => { y0 = e.target.closest(".insp-bar, .grabber") ? e.touches[0].clientY : null; }, { passive: true });
+  d.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) close(); y0 = null; }, { passive: true });
+}
+swipeToClose($("sheet"), closeInsp);
 function grow(ta) { const max = innerHeight * .35; ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, max) + "px"; ta.style.overflowY = ta.scrollHeight > max ? "auto" : "hidden"; }
 
 let detailsOpen = false;
@@ -787,7 +796,7 @@ function renderInsp(force) {
     det.append(el("summary", null, "Details"), more);
     sc.append(det);
   }
-  const dis = el("button", "dismiss", "Not mine, remove");
+  const dis = el("button", "dismiss press", "Remove Card"); dis.title = "Not yours? Remove it from the board.";
   dis.onclick = async () => {
     try { await api("/api/items/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify({ dismissed: true }) }); data.items = data.items.filter((x) => x.id !== it.id); closeInsp(); renderNav(); }
     catch (e) { setStatus("The card couldn't be removed: " + e.message, true); }
@@ -941,11 +950,12 @@ async function openSettings() {
     folder.value = keep;
   }).catch(() => {});
 
-  const aiFoot = el("p", "s-foot", "Runs on your own subscription.");
+  const missing = ["claude", "codex"].filter((k) => !s.available[k]).map((k) => (k === "claude" ? "Claude" : "Codex"));
+  const aiFoot = el("p", "s-foot", "Runs on your own subscription." + (missing.length ? ` ${missing.join(" and ")} isn't installed on this Mac.` : ""));
   const seg = el("div", "seg glass"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "AI");
   for (const [key, label] of [["claude", "Claude"], ["codex", "Codex"]]) {
     const b = el("button", "press", label); b.setAttribute("aria-pressed", String(s.ai === key));
-    if (!s.available[key]) { b.setAttribute("aria-disabled", "true"); b.title = label + " isn't installed on this Mac"; }
+    if (!s.available[key]) { b.setAttribute("aria-disabled", "true"); b.setAttribute("aria-label", label + ", not installed"); b.title = label + " isn't installed on this Mac"; }
     b.onclick = async () => {
       if (!s.available[key]) { aiFoot.textContent = label + " isn't installed on this Mac."; aiFoot.className = "s-foot bad"; return; }
       try { s = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ ai: key }) }); for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); aiFoot.textContent = "Switched to " + label + ". Press Test to check your login."; aiFoot.className = "s-foot"; }
@@ -967,6 +977,7 @@ async function openSettings() {
 }
 $("settings").addEventListener("close", () => { flushSaves(); $("settings").replaceChildren(); });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
+swipeToClose($("settings"), () => $("settings").close());
 for (const id of ["openSettings", "openSettingsPhone"]) $(id).onclick = openSettings;
 $("openSettings").append(sym(OUT.settings), el("span", null, "Settings"));
 $("openSettingsPhone").append(sym(OUT.settings));
