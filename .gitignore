@@ -1,0 +1,18 @@
+# personal: never commit
+settings.json
+rules.md
+state/
+logs/
+out/
+*.session
+*.session-journal
+secrets.env
+.secrets
+# local tooling
+.venv/
+__pycache__/
+.DS_Store
+team.md
+# old local token helpers (setup now runs in the browser)
+save_token.sh
+extract_token.py

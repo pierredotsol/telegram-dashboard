@@ -1,0 +1,12 @@
+{
+  "name_match": "",
+  "first_run_days": 14,
+  "context_messages": 30,
+  "model": "opus",
+  "effort": "medium",
+  "workers": 4,
+  "call_timeout_s": 300,
+  "port": 8787,
+  "auto_sweep": true,
+  "sweep_every_min": 30
+}

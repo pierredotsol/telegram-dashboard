@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Telegram To-dos</title>
+<style>
+/* Apple's layers (liquid-glass.md, materials.md):
+   functional layer = sidebar, toolbar capsule, segmented control, inspector, tab bar, alert -> Liquid Glass (rim + refraction)
+   content layer   = cards -> Apple's standard frosted material (blur + vibrancy, no glass rim), never Liquid Glass */
+:root {
+  --wall-base: #E9EEFF;
+  --wall-1: rgba(46, 91, 255, .55);
+  --wall-2: rgba(127, 160, 255, .60);
+  --wall-3: rgba(139, 123, 255, .42);
+  --wall-4: rgba(90, 200, 250, .32);
+
+  --label: #1D1D1F;          /* 13.8:1 on glass, 15:1 on card material */
+  --label-2: #55555D;        /* 6.06:1 on glass, 6.3:1 on card material */
+  --sep: rgba(60, 60, 67, .14);
+  --fill: rgba(120, 120, 128, .12);
+  --fill-strong: rgba(120, 120, 128, .2);
+  --accent: #2E5BFF;         /* rings, selection, new: brand blue */
+  --sel: #2E5BFF;            /* white 5.18:1 */
+  --field: #FFFFFF;
+  --bubble-in: rgba(120, 120, 128, .16);
+  --bubble-out: #2E5BFF;
+  --urgent: #D70015;
+
+  --glass: rgba(255, 255, 255, .66);
+  --glass-side: rgba(255, 255, 255, .70);
+  --glass-panel: rgba(255, 255, 255, .80);
+  --glass-solid: #F4F6FB;
+  --mat: rgba(255, 255, 255, .78);       /* thick standard material for text-heavy cards */
+  --mat-thin: rgba(255, 255, 255, .55);
+  --mat-edge: rgba(255, 255, 255, .7);
+  --rim-1: rgba(255, 255, 255, .95);
+  --rim-2: rgba(255, 255, 255, .22);
+  --rim-3: rgba(255, 255, 255, .55);
+  --glass-shadow: 0 10px 30px rgba(20, 30, 80, .14), 0 1px 3px rgba(20, 30, 80, .08);
+  --card-shadow: 0 6px 20px rgba(20, 35, 110, .10), 0 1px 2px rgba(20, 35, 110, .06);
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  --body: 1rem;   /* no text under 16px anywhere on this page */
+  --sub: 1rem;
+  --cap: 1rem;
+  --r: 22px;
+  --gap: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wall-base: #070B1E;
+    --wall-1: rgba(58, 98, 255, .55);
+    --wall-2: rgba(75, 46, 158, .50);
+    --wall-3: rgba(30, 60, 170, .45);
+    --wall-4: rgba(20, 120, 200, .30);
+    --label: #F5F5F7;
+    --label-2: #C2C5D2;      /* 8.3:1 on glass and card material */
+    --sep: rgba(255, 255, 255, .10);
+    --fill: rgba(120, 120, 128, .24);
+    --fill-strong: rgba(120, 120, 128, .36);
+    --accent: #8FA8FF;
+    --sel: #2F55E8;          /* white 5.86:1 */
+    --field: #1C1C1F;
+    --bubble-in: rgba(120, 120, 128, .28);
+    --bubble-out: #2F55E8;
+    --urgent: #FF6B6B;
+    --glass: rgba(44, 44, 48, .60);
+    --glass-side: rgba(28, 28, 32, .62);
+    --glass-panel: rgba(28, 28, 32, .80);
+    --glass-solid: #232327;
+    --mat: rgba(30, 30, 34, .68);
+    --mat-thin: rgba(30, 30, 34, .45);
+    --mat-edge: rgba(255, 255, 255, .08);
+    --rim-1: rgba(255, 255, 255, .28);
+    --rim-2: rgba(255, 255, 255, .05);
+    --rim-3: rgba(255, 255, 255, .14);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
+    --card-shadow: 0 6px 20px rgba(0, 0, 0, .30), 0 1px 2px rgba(0, 0, 0, .25);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { color: var(--label); background: var(--wall-base); font: 400 var(--body)/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+svg.sym { width: 1.15em; height: 1.15em; flex: none; display: block; }
+
+.wall { position: fixed; inset: 0; z-index: -1; background:
+  radial-gradient(60% 55% at 8% 12%, var(--wall-1), transparent 70%),
+  radial-gradient(50% 45% at 92% 6%, var(--wall-2), transparent 70%),
+  radial-gradient(55% 55% at 14% 96%, var(--wall-3), transparent 72%),
+  radial-gradient(60% 60% at 94% 92%, var(--wall-4), transparent 72%),
+  var(--wall-base); }
+
+/* Liquid Glass (functional layer) */
+.glass { position: relative; isolation: isolate; background: var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%); box-shadow: var(--glass-shadow); }
+.glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(155deg, var(--rim-1), var(--rim-2) 38%, var(--rim-2) 62%, var(--rim-3));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* standard material (content layer) */
+.mat { background: var(--mat); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: var(--card-shadow), inset 0 0 0 .5px var(--mat-edge); }
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .mat { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (prefers-contrast: more) {
+  .glass, .mat { background: var(--glass-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 0 0 1px var(--label-2) !important; }
+  :root { --label-2: #2C2C30; --sep: rgba(60, 60, 67, .45); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --label-2: #E5E5EA; --sep: rgba(255, 255, 255, .4); } }
+.press { transition: transform .14s ease, background-color .14s ease, box-shadow .14s ease; }
+.press:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .press, .press:active { transition: none; transform: none !important; } }
+.icon-btn { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; color: var(--label); flex: none; }
+.icon-btn:disabled { opacity: .5; cursor: default; }
+.spin svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin svg { animation: none; } }
+
+/* ---------- window ---------- */
+.app { height: 100vh; height: 100dvh; display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: var(--gap); padding: var(--gap); }
+
+/* sidebar: glass over the wallpaper (approved) */
+.side { border-radius: var(--r); padding: 1.25rem .75rem; display: flex; flex-direction: column; gap: .2rem; overflow: auto; background: var(--glass-side); }
+.side h1 { font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; margin: .15rem .6rem .15rem; }
+.status { margin: 0 .6rem 1rem; font-size: var(--cap); color: var(--label-2); }
+.status.bad { color: var(--urgent); }
+.nav-item { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .45rem .6rem; min-height: 2.1rem; border-radius: 10px; font-weight: 500; text-align: left; }
+.nav-item .sym { color: var(--accent); }
+.nav-item .count { margin-left: auto; color: var(--label-2); font-size: var(--sub); font-variant-numeric: tabular-nums; }
+.nav-item:hover { background: var(--fill); }
+.nav-item[aria-current="true"] { background: var(--fill-strong); font-weight: 650; }
+
+/* board: columns float on the wallpaper, cards are frosted material */
+.board-wrap { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.board-top { display: flex; align-items: center; gap: .75rem; padding: .4rem .35rem .55rem .45rem; }
+.board-top h2 { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.015em; }
+.board-top .actions { margin-left: auto; padding: 3px; border-radius: 999px; display: flex; }
+.board { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(15rem, 1fr)); gap: .9rem; overflow-x: auto; padding: 0 .1rem .2rem; }
+.board { scrollbar-width: none; }
+.board::-webkit-scrollbar { display: none; }
+.board.single { --cols: 1; max-width: 40rem; }
+.col { display: flex; flex-direction: column; min-height: 0; border-radius: 20px; transition: background-color .15s ease, box-shadow .15s ease; }
+.col.drop { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.col-head { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem .6rem; }
+.col-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+.col-head .n { font-size: var(--cap); font-weight: 650; padding: .1rem .5rem; border-radius: 999px; font-variant-numeric: tabular-nums;
+  background: var(--mat-thin); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 .5px var(--mat-edge); }
+.cards { list-style: none; margin: 0; padding: .15rem .2rem 1.5rem; overflow: auto; display: flex; flex-direction: column; gap: .85rem; overscroll-behavior: contain; scrollbar-width: none; }
+.cards::-webkit-scrollbar { display: none; }
+.card { position: relative; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .15rem .65rem; border-radius: 18px; padding: 1rem 1.1rem 1.05rem .85rem; cursor: pointer; outline: none; }
+.card:hover { box-shadow: 0 10px 28px rgba(20, 35, 110, .16), inset 0 0 0 .5px var(--mat-edge); }
+.card[aria-current="true"] { box-shadow: 0 0 0 2px var(--accent), var(--card-shadow); }
+.card:focus-visible { box-shadow: 0 0 0 2px var(--accent), var(--card-shadow); }
+.card.dragging { opacity: .5; }
+.ring { width: 1.4rem; height: 1.4rem; margin-top: .05rem; display: grid; place-items: center; border-radius: 50%; color: var(--accent); }
+.ring:hover { background: var(--fill); }
+.ring svg { width: 1.3rem; height: 1.3rem; }
+.ring.waiting { color: var(--label-2); }
+.c-body { min-width: 0; }
+.c-line { display: flex; gap: .5rem; align-items: baseline; }
+.c-chat { font-size: var(--cap); color: var(--label-2); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-due { margin-left: auto; font-size: var(--cap); font-weight: 650; color: var(--urgent); white-space: nowrap; }
+.c-title { font-weight: 650; line-height: 1.35; margin: .3rem 0 .45rem; }
+.card.is-done .c-title { color: var(--label-2); }
+.c-latest { display: flex; align-items: baseline; gap: .5rem; min-width: 0; color: var(--label-2); line-height: 1.4; }
+.c-latest .dot { position: relative; top: -.1rem; }
+.c-latest.mine { color: var(--label); }
+.c-latest svg { width: 1rem; height: 1rem; flex: none; position: relative; top: .15rem; }
+.c-latest .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dot { width: .45rem; height: .45rem; border-radius: 50%; flex: none; }
+.dot.them { background: var(--accent); }
+.dot.you { box-shadow: inset 0 0 0 1.5px var(--label-2); }
+.empty { color: var(--label); font-size: var(--sub); text-align: center; padding: 1.25rem .75rem; border-radius: 16px; }
+.more { font-size: var(--cap); text-align: center; padding: .35rem; color: var(--label); }
+
+/* card details: a centered glass sheet over the dimmed board (sheets.md: iPadOS form sheet, macOS sheet) */
+dialog.sheet { position: fixed; inset: 0; margin: auto; padding: 0; border: 0; width: min(40rem, calc(100% - 4rem)); height: fit-content; max-height: min(86vh, 54rem);
+  border-radius: 30px; background: var(--glass-panel); color: var(--label); flex-direction: column; overflow: hidden; }
+dialog.sheet[open] { display: flex; animation: sheet-in .2s ease-out; }
+dialog.sheet::backdrop { background: rgba(8, 12, 30, .30); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } }
+@media (prefers-reduced-transparency: reduce) { dialog.sheet::backdrop { background: rgba(8, 12, 30, .55); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.grabber { display: none; }
+.insp-bar { display: flex; align-items: center; gap: .5rem; padding: .75rem .75rem .5rem; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; gap: 2px; margin-left: auto; }
+.seg button { padding: .3rem .75rem; min-height: 1.85rem; border-radius: 999px; font-size: var(--sub); font-weight: 500; white-space: nowrap; }
+.seg button:hover { background: var(--fill); }
+.seg button[aria-pressed="true"] { background: var(--field); font-weight: 650; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.insp-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: .5rem 1.75rem 1.75rem; overscroll-behavior: contain; }
+.i-chat { display: flex; align-items: center; gap: .6rem; font-size: var(--sub); color: var(--label-2); }
+.i-chat a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.i-chat a:hover { text-decoration: underline; }
+a.link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.bubble.sent a.link { color: inherit; }
+.note-text { flex: 1; min-width: 0; margin: 0; line-height: 1.5; cursor: text; overflow-wrap: anywhere; outline: none; }
+.i-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -.014em; line-height: 1.25; margin: .5rem 0 1rem; }
+.i-latest { display: flex; align-items: baseline; gap: .6rem; margin: 0 0 1rem; line-height: 1.5; }
+.note { display: flex; align-items: flex-start; gap: .6rem; margin: 0 0 1.5rem; padding: .6rem .9rem; border-radius: 14px; background: var(--fill); }
+.note:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.note svg { width: 1.1rem; height: 1.1rem; flex: none; margin-top: .2rem; color: var(--label-2); }
+.note textarea { flex: 1; min-width: 0; border: 0; background: transparent; resize: none; overflow: hidden; outline: none; padding: 0; line-height: 1.5; min-height: 1.5rem; color: var(--label); }
+.note textarea::placeholder { color: var(--label-2); }
+.i-latest .dot { position: relative; top: -.1rem; }
+.i-h { font-size: var(--cap); font-weight: 650; color: var(--label-2); margin: 1.5rem 0 .6rem; }
+.i-more { border-top: .5px solid var(--sep); }
+.i-more summary { list-style: none; display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; margin-top: .5rem; font-weight: 600; color: var(--label-2); cursor: pointer; border-radius: 10px; }
+.i-more summary::-webkit-details-marker { display: none; }
+.i-more summary::before { content: ""; width: .45rem; height: .45rem; margin-left: .2rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+.i-more[open] summary::before { transform: rotate(45deg); }
+.i-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.i-more-body > .i-h:first-child { margin-top: .5rem; }
+.tl { list-style: none; margin: 0; padding: 0; }
+.tl li { position: relative; padding: 0 0 .8rem 1.15rem; font-size: var(--sub); line-height: 1.5; }
+.tl li::before { content: ""; position: absolute; left: .15rem; top: .45rem; width: .45rem; height: .45rem; border-radius: 50%; background: var(--label-2); }
+.tl li:first-child::before { background: var(--accent); }
+.tl li + li::after { content: ""; position: absolute; left: .34rem; top: -.6rem; height: .95rem; border-left: 1px solid var(--sep); }
+.i-context { margin: 0; color: var(--label-2); font-size: var(--sub); line-height: 1.5; }
+.thread { display: flex; flex-direction: column; gap: .35rem; }
+.bubble { max-width: 88%; padding: .5rem .85rem .55rem; border-radius: 1.15rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.38; font-size: var(--sub); }
+.bubble.in { background: var(--bubble-in); border-bottom-left-radius: .35rem; align-self: flex-start; }
+.bubble.sent { margin-left: auto; background: var(--bubble-out); color: #FFFFFF; border-bottom-right-radius: .35rem; }
+.from { font-size: var(--cap); color: var(--label-2); margin: 0 0 0 .8rem; }
+.stamp { align-self: flex-end; font-size: var(--cap); color: var(--label-2); margin-right: .3rem; }
+.dismiss { margin: 2rem 0 0; font-size: var(--sub); color: var(--label-2); text-decoration: underline; }
+.composer-wrap { margin: 0 0 1.5rem; }
+.composer { border-radius: 24px; padding: .4rem .4rem .4rem 1rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; background: var(--field); box-shadow: 0 0 0 .5px var(--sep), 0 4px 16px rgba(20, 30, 60, .10); }
+.composer textarea { border: 0; background: transparent; resize: none; overflow: hidden; padding: .4rem 0; line-height: 1.4; max-height: 40vh; min-height: 1.6rem; outline: none; color: var(--label); font-size: var(--sub); }
+.send { width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--sel); color: #FFFFFF; display: grid; place-items: center; }
+.send:disabled { background: var(--fill-strong); color: var(--label-2); cursor: default; }
+.send svg { width: 1.05rem; height: 1.05rem; }
+.hint { margin: .5rem .5rem 0; font-size: var(--cap); color: var(--label-2); }
+.hint.bad { color: var(--urgent); }
+
+/* settings: grouped rows like iOS Settings, autosave (settings.md, entering-data.md) */
+.side .settings-btn { margin-top: auto; }
+.p-only { display: none; }
+.s-title { margin: 0; font-size: 1.0625rem; font-weight: 650; }
+.s-group { border-radius: 14px; background: var(--fill); margin: 0 0 .5rem; overflow: hidden; }
+.s-group:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.s-row { display: flex; align-items: center; gap: 1rem; min-height: 2.9rem; padding: .3rem 1rem; }
+.s-row + .s-row { border-top: .5px solid var(--sep); }
+.s-row > span { flex: none; }
+.s-row input, .s-row select { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--label-2); text-align: right; outline: none; font: inherit; padding: .3rem 0; }
+.s-row select { cursor: pointer; text-align-last: right; }
+.s-text { display: block; width: 100%; border: 0; background: transparent; color: var(--label); font: inherit; line-height: 1.5; padding: .75rem 1rem; min-height: 5.5rem; resize: none; overflow: hidden; outline: none; }
+.s-text::placeholder, .s-row input::placeholder { color: var(--label-2); opacity: .7; }
+.s-foot { margin: 0 .25rem 1.75rem; color: var(--label-2); line-height: 1.45; }
+.s-foot.bad { color: var(--urgent); }
+.s-ai { display: flex; align-items: center; gap: .75rem; margin: 0 0 .5rem; }
+.s-ai .seg { margin-left: 0; }
+.s-ai .seg button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.s-test { margin-left: auto; padding: .45rem 1rem; min-height: 2.25rem; border-radius: 999px; background: var(--fill-strong); font-weight: 600; }
+
+/* first-run setup: one short step at a time (onboarding.md, managing-accounts.md) */
+.ob { padding: .5rem 1.75rem 1.75rem; }
+.ob-step { margin: .75rem 0 .25rem; color: var(--label-2); font-weight: 600; }
+.ob h2 { margin: 0 0 .5rem; font-size: 1.75rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
+.ob-why { margin: 0 0 1.5rem; color: var(--label-2); line-height: 1.5; }
+.ob ol { margin: 0 0 1.5rem; padding-left: 1.4rem; line-height: 1.6; }
+.ob-actions { display: flex; align-items: center; gap: .75rem; margin-top: 1.5rem; }
+.btn-primary { min-height: 2.75rem; padding: 0 1.4rem; border-radius: 999px; background: var(--sel); color: #FFFFFF; font-weight: 600; }
+.btn-primary:disabled { background: var(--fill-strong); color: var(--label-2); cursor: default; }
+.btn-plain { min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; color: var(--accent); font-weight: 600; }
+.ob .i-more { margin-top: 2.25rem; padding-top: .25rem; }
+.ob-done { text-align: center; padding-top: 2.5rem; }
+.ob-done .ob-check { width: 3.5rem; height: 3.5rem; margin: 0 auto 1rem; color: var(--accent); }
+.ob-done .ob-check svg { width: 100%; height: 100%; }
+.ob-done .ob-actions { justify-content: center; }
+.ob-err { margin: .75rem .25rem 0; color: var(--urgent); line-height: 1.45; }
+.ob-ok { margin: .75rem .25rem 0; color: var(--label); line-height: 1.45; }
+.ob .s-row input { color: var(--label); }
+.ob-wait { display: flex; align-items: center; gap: .6rem; color: var(--label-2); margin: 1rem .25rem 0; }
+.ob-wait::before { content: ""; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--fill-strong); border-top-color: var(--accent); animation: ob-spin .8s linear infinite; }
+@keyframes ob-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ob-wait::before { animation: none; } }
+
+/* alert (approved) */
+#confirm { position: fixed; inset: 0; margin: auto; height: fit-content; border: 0; padding: 1.4rem 1.25rem 1.1rem; width: min(20rem, calc(100% - 3rem)); border-radius: 30px; color: var(--label); text-align: center; background: var(--glass); }
+#confirm::backdrop { background: rgba(0, 0, 0, .28); }
+#confirm h3 { margin: 0 0 .3rem; font-size: 1.0625rem; font-weight: 650; line-height: 1.3; }
+#confirm p { margin: 0 0 1rem; font-size: var(--sub); color: var(--label-2); }
+#confirm .bubble { display: block; text-align: left; margin: 0 0 1.2rem auto; width: fit-content; max-height: 38vh; overflow: auto; }
+#confirm .actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+#confirm .actions button { min-height: 2.75rem; border-radius: 999px; font-weight: 600; background: var(--fill-strong); }
+#confirm .actions .primary { background: var(--sel); color: #FFFFFF; }
+#confirm .err { color: var(--urgent); }
+
+/* ---------- phone ---------- */
+.tabbar, .back, .p-status { display: none; }
+@media (max-width: 47.5rem) {
+  body { font-size: 1.0625rem; }
+  :root { --sub: 1rem; --cap: 1rem; }
+  .app { display: block; padding: 0; }
+  .side { display: none; }
+  .board-wrap { height: 100dvh; }
+  .board-top { padding: calc(.9rem + env(safe-area-inset-top)) 1rem .1rem 1.1rem; }
+  .board-top h2 { font-size: 2.125rem; }
+  .p-status { display: block; margin: 0 1.1rem .7rem; }
+  .icon-btn { width: 2.75rem; height: 2.75rem; }
+  .p-only { display: grid; }
+  .board, .board.single { display: block; max-width: none; overflow: auto; padding: 0 .75rem calc(6.5rem + env(safe-area-inset-bottom)); }
+  .col { display: none; }
+  .col.shown { display: flex; }
+  .col-head { display: none; }
+  .cards { overflow: visible; padding: .2rem 0 0; }
+  .ring { width: 2rem; height: 2rem; }
+  dialog.sheet { width: 100%; max-width: none; height: fit-content; max-height: calc(100dvh - .6rem - env(safe-area-inset-top)); margin: auto 0 0; border-radius: 30px 30px 0 0; }
+  .insp-scroll { padding: .5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
+  dialog.sheet[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
+  .grabber { display: block; width: 2.4rem; height: .32rem; border-radius: 999px; background: var(--fill-strong); margin: .45rem auto 0; flex: none; }
+  .insp-bar { padding: .35rem .75rem .5rem; }
+  .seg button { min-height: 2.5rem; padding: .3rem .55rem; }
+  .send { width: 2.75rem; height: 2.75rem; }
+  .tabbar { display: flex; position: fixed; left: 1rem; right: 1rem; bottom: calc(.6rem + env(safe-area-inset-bottom)); z-index: 5; padding: 5px; border-radius: 999px; }
+  .tabbar button { flex: 1; min-height: 3.35rem; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem; font-size: 1rem; font-weight: 600; color: var(--label-2); position: relative; }
+  .tabbar button svg { width: 1.6rem; height: 1.6rem; }
+  .tabbar button[aria-current="true"] { color: var(--accent); background: var(--fill-strong); }
+  .tabbar .badge { position: absolute; top: .3rem; left: calc(50% + .5rem); min-width: 1.4rem; height: 1.4rem; padding: 0 .35rem; border-radius: 999px; background: #E5243B; color: #FFFFFF; font-size: 1rem; font-weight: 700; display: grid; place-items: center; }
+}
+@media (min-width: 47.5rem) and (max-width: 82rem) {
+  .app { grid-template-columns: 12.75rem minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="wall" aria-hidden="true"></div>
+<div class="app" id="app">
+  <aside class="side glass" aria-label="Lists">
+    <h1>To-dos</h1>
+    <p class="status" id="status" aria-live="polite">Loading…</p>
+    <nav id="nav"></nav>
+    <button class="nav-item press settings-btn" id="openSettings" title="Settings (⌘,)"></button>
+  </aside>
+  <section class="board-wrap" aria-labelledby="boardTitle">
+    <div class="board-top">
+      <h2 id="boardTitle">Board</h2>
+      <div class="actions glass">
+        <button class="icon-btn press" id="check" aria-label="Check Chats Now" title="Check Chats Now"></button>
+        <button class="icon-btn press p-only" id="openSettingsPhone" aria-label="Settings" title="Settings"></button>
+      </div>
+    </div>
+    <p class="status p-status" id="pstatus"></p>
+    <div class="board" id="board"></div>
+  </section>
+</div>
+<nav class="tabbar glass" id="tabbar" aria-label="Lists"></nav>
+
+<dialog id="sheet" class="sheet glass" aria-label="To-do details"></dialog>
+
+<dialog id="settings" class="sheet glass" aria-label="Settings"></dialog>
+<dialog id="onboard" class="sheet glass" aria-label="Set up your board"></dialog>
+
+<dialog id="confirm" class="glass" aria-labelledby="cTitle">
+  <h3 id="cTitle"></h3>
+  <p id="cNote"></p>
+  <div class="bubble sent" id="cText"></div>
+  <p class="err" id="cErr" hidden></p>
+  <div class="actions">
+    <button class="press" id="cCancel">Cancel</button>
+    <button class="primary press" id="cSend">Send</button>
+  </div>
+</dialog>
+
+<script>
+const COLS = [
+  { key: "your_move", name: "Your Move", tab: "Your Move", empty: "All clear" },
+  { key: "in_progress", name: "In Progress", tab: "In Progress", short: "Doing", empty: "Nothing in progress" },   /* short: phone, where "In Progress" does not fit at 16px */
+  { key: "waiting", name: "Waiting on Them", tab: "Waiting", empty: "Nothing pending" },
+  { key: "done", name: "Done", tab: "Done", empty: "Nothing yet" },
+];
+/* SF Symbols-style glyphs */
+const OUT = {
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  board: '<rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.5"/><rect x="15.5" y="4.5" width="5" height="12" rx="1.5"/>',
+  your_move: '<circle cx="12" cy="12" r="8"/>',
+  in_progress: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none"/>',
+  waiting: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  done: '<circle cx="12" cy="12" r="8"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+};
+const FILLED = {
+  your_move: '<path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 2.2a6.8 6.8 0 1 0 0 13.6 6.8 6.8 0 0 0 0-13.6Z"/>',
+  in_progress: '<path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 2.2a6.8 6.8 0 0 1 0 13.6Z"/>',
+  waiting: '<path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm-.8 4.2v5.2l3.6 2.2.8-1.4-2.8-1.7V7.2Z"/>',
+  done: '<path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm4.3 6-1.1-1.1-4.5 4.6-2-2-1.1 1.1 3.1 3.1Z"/>',
+};
+const RING = {
+  your_move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>',
+  in_progress: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor" stroke="none"/></svg>',
+  waiting: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="2.6 2.4"/><path d="M12 8v4.2l2.6 1.6"/></svg>',
+  done: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="m8.2 12.3 2.6 2.6 5-5.4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const GLYPH = {
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  refresh: '<svg class="sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4"/><path d="M19.5 4.5v4.2h-4.2"/></svg>',
+  back: '<svg class="sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>',
+  close: '<svg class="sym" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 4.5l4 4L8 20H4v-4z"/><path d="M13 7l4 4"/></svg>',
+};
+const PLACEHOLDER = /\[[^\]]+\]/;
+
+let data = { items: [], chats: {} };
+let view = "board";          /* desktop: "board" or one column key */
+let tab = "your_move";       /* phone */
+let selected = null;
+let pending = null, dragId = null;
+const saves = new Map();   /* key -> { timer, run }: edits waiting 600 ms before they are saved */
+function saveLater(key, run) { clearTimeout(saves.get(key)?.timer); saves.set(key, { timer: setTimeout(() => { saves.delete(key); run(); }, 600), run }); }
+function flushSave(key) { const p = saves.get(key); if (p) { clearTimeout(p.timer); saves.delete(key); p.run(); } }
+function flushSaves() { for (const [key, p] of saves) { clearTimeout(p.timer); saves.delete(key); p.run(); } }
+const undo = [];
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const sym = (inner, filled) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "sym"); s.setAttribute("aria-hidden", "true");
+  if (filled) s.setAttribute("fill", "currentColor");
+  else { s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.7"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); }
+  s.innerHTML = inner; return s;
+};
+const isPhone = () => matchMedia("(max-width: 47.5rem)").matches;
+const who = (n) => (n && n === data.me ? "You" : n);   /* data.me: how the owner shows in chats */
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", "X-Tracker": "1" } });
+  if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r.json();
+}
+function toDate(s) { return new Date(s.includes("T") ? s : s.replace(" ", "T") + "Z"); }
+function ago(s) {
+  if (!s) return "";
+  const min = Math.round((Date.now() - toDate(s)) / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  if (d === 1) return "yesterday";
+  if (d < 7) return `${d} days ago`;
+  return toDate(s).toLocaleDateString([], { day: "numeric", month: "short" });
+}
+const lastOf = (it) => data.chats[String(it.chat_pid)] || null;
+const isYou = (t) => /^(\w{3} \d{1,2}, )?You\b/.test(t || "");
+function latestOf(it) {   /* newest timeline entry: "Nov 24, Sam: launch moved to later this week" */
+  const tl = it.timeline || [], last = lastOf(it);
+  return tl[0] || (last ? `${who(last.from)}, ${ago(last.date)}: ${last.text}` : "");
+}
+const lastTime = (it) => (lastOf(it) || {}).date || it.asked_at || "";
+
+const URL_RE = /\bhttps?:\/\/[^\s<>"]+|\b(?:www\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"]*/gi;
+function linkify(text) {   /* every link in shown text is clickable */
+  const out = []; let last = 0; text = text || "";
+  for (const m of text.matchAll(URL_RE)) {
+    const url = m[0].replace(/[.,;:!?)\]'"]+$/, "");
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const href = /^https?:/i.test(url) ? url : "https://" + url;
+    const shown = url.replace(/^https?:\/\/(www\.)?/i, "");
+    const a = el("a", "link", shown.length > 34 ? shown.slice(0, 33) + "…" : shown);
+    a.href = href; a.title = href; a.target = "_blank"; a.rel = "noopener";
+    a.addEventListener("click", (e) => e.stopPropagation());   /* a link on a card opens the link, not the card */
+    out.push(a);
+    last = m.index + url.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+const linked = (tag, cls, text) => { const e = el(tag, cls); e.append(...linkify(text)); return e; };
+
+/* ---------- first-run setup in the browser ---------- */
+const OB = { step: 0, info: null };
+const OB_STEPS = ["telegram", "login", "about", "chats", "ai"];
+async function openOnboarding() {
+  const d = $("onboard");
+  if (!d.open) d.showModal();
+  try { OB.info = await api("/api/setup"); } catch (e) { d.replaceChildren(el("p", "ob-err", "The board's server isn't answering: " + e.message)); return; }
+  OB.step = !OB.info.keys ? 0 : !OB.info.me ? 1 : 2;
+  obRender();
+}
+$("onboard").addEventListener("cancel", (e) => e.preventDefault());   /* setup can't be skipped with Esc */
+function obInput(label, opts = {}) {
+  const i = el("input"); i.type = opts.type || "text"; i.value = opts.value || ""; i.placeholder = opts.placeholder || ""; i.autocomplete = opts.autocomplete || "off";
+  if (opts.inputmode) i.inputMode = opts.inputmode;
+  return [sRow(label, i), i];
+}
+function obShell(title, why, body, actions) {
+  const d = $("onboard"), wrap = el("div", "insp-scroll ob");
+  wrap.append(el("p", "ob-step", `Step ${OB.step + 1} of ${OB_STEPS.length}`), el("h2", null, title), el("p", "ob-why", why), ...body);
+  const row = el("div", "ob-actions");
+  if (OB.step > 0 && OB_STEPS[OB.step] !== "login") { const back = el("button", "btn-plain press", "Back"); back.onclick = () => { OB.step -= 1; obRender(); }; row.append(back); }
+  row.append(...actions);
+  wrap.append(row);
+  d.replaceChildren(el("div", "grabber"), wrap);
+  const first = wrap.querySelector("input:not([type=hidden])"); if (first && !isPhone()) first.focus();
+}
+async function obCall(btn, err, fn) {
+  btn.disabled = true; err.textContent = "";
+  try { return await fn(); } catch (e) { err.textContent = e.message; return null; } finally { btn.disabled = false; }
+}
+function obNext() { OB.step += 1; obRender(); }
+function obRender() {
+  const step = OB_STEPS[OB.step], err = el("p", "ob-err"), go = el("button", "btn-primary press", "Continue");
+  if (step === "telegram") {
+    const steps = el("ol");
+    const li1 = el("li"); li1.append("Open ", Object.assign(el("a", "link", "my.telegram.org"), { href: "https://my.telegram.org", target: "_blank", rel: "noopener" }), " and log in with your phone number.");
+    steps.append(li1, el("li", null, "Click “API development tools” and create an app. Any name works."), el("li", null, "Copy the two values here."));
+    const g = el("div", "s-group"), [r1, id] = obInput("api_id", { placeholder: "12345678", inputmode: "numeric" }), [r2, hash] = obInput("api_hash", { type: "password", placeholder: "32 letters and digits" });
+    g.append(r1, r2);
+    go.onclick = () => obCall(go, err, async () => { await api("/api/setup/keys", { method: "POST", body: JSON.stringify({ api_id: id.value, api_hash: hash.value }) }); obNext(); });
+    obShell("Connect Telegram", "The board reads your chats with your own Telegram account. Telegram needs an app key for that, once. It stays on this Mac.", [steps, g, err], [go]);
+  } else if (step === "login" && OB.info.me) {
+    go.onclick = obNext;
+    obShell("Log in to Telegram", `You're logged in as ${OB.info.me.first_name}.`, [], [go]);
+  } else if (step === "login") {
+    const g = el("div", "s-group"), [r1, phone] = obInput("Phone", { type: "tel", placeholder: "+44 7700 900123", autocomplete: "tel" });
+    g.append(r1);
+    const codeG = el("div", "s-group"), [r2, code] = obInput("Code", { placeholder: "From your Telegram app", inputmode: "numeric", autocomplete: "one-time-code" });
+    const pwG = el("div", "s-group"), [r3, pw] = obInput("Password", { type: "password", placeholder: "Your Telegram 2-step password", autocomplete: "current-password" });
+    codeG.append(r2); pwG.append(r3); codeG.hidden = true; pwG.hidden = true;
+    go.textContent = "Send Code";
+    let stage = "phone";
+    const done = (me) => { OB.info.me = me; obNext(); };
+    go.onclick = () => obCall(go, err, async () => {
+      if (stage === "phone") { await api("/api/setup/code", { method: "POST", body: JSON.stringify({ phone: phone.value }) }); stage = "code"; codeG.hidden = false; go.textContent = "Log In"; code.focus(); return; }
+      const r = await api("/api/setup/login", { method: "POST", body: JSON.stringify(stage === "code" ? { code: code.value } : { password: pw.value }) });
+      if (r.need_password) { stage = "password"; pwG.hidden = false; pw.focus(); err.textContent = ""; return; }
+      done(r.me);
+    });
+    for (const i of [phone, code, pw]) i.onkeydown = (e) => { if (e.key === "Enter") go.click(); };
+    obShell("Log in to Telegram", "Telegram sends a code to your Telegram app. This login stays on this Mac and only reads your chats.", [g, codeG, pwG, err], [go]);
+  } else if (step === "about") {
+    const g = el("div", "s-group");
+    const [r1, name] = obInput("Name", { value: OB.info.name || (OB.info.me && OB.info.me.first_name) || "" });
+    const [r2, handle] = obInput("Telegram", { value: OB.info.handle || (OB.info.me && OB.info.me.username ? "@" + OB.info.me.username : ""), placeholder: "@handle" });
+    const [r3, role] = obInput("Role", { value: OB.info.role, placeholder: "BD lead at your company" });
+    g.append(r1, r2, r3);
+    go.onclick = () => obCall(go, err, async () => {
+      if (!name.value.trim() || !role.value.trim()) throw new Error("Add your name and your role.");
+      const s = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ name: name.value, handle: handle.value, role: role.value }) });
+      Object.assign(OB.info, { name: s.name, handle: s.handle, role: s.role }); obNext();
+    });
+    obShell("About you", "The AI uses this to tell which asks are yours.", [g, err], [go]);
+  } else if (step === "chats") {
+    const g = el("div", "s-group"), folder = el("select"); folder.append(new Option("None", ""));
+    const [r2, match] = obInput("Names containing", { placeholder: "e.g. acme" });
+    g.append(sRow("Folder", folder), r2);
+    api("/api/settings").then((s) => { match.value = s.name_match || ""; folder.dataset.keep = s.folder_id == null ? "" : String(s.folder_id); });
+    api("/api/folders").then((r) => { for (const f of r.folders) folder.append(new Option(f.title, String(f.id))); folder.value = folder.dataset.keep || ""; }).catch(() => {});
+    go.onclick = () => obCall(go, err, async () => {
+      if (!folder.value && !match.value.trim()) throw new Error("Pick a folder or a word, so the board knows which chats are work.");
+      await api("/api/settings", { method: "PATCH", body: JSON.stringify({ folder_id: folder.value, name_match: match.value }) }); obNext();
+    });
+    obShell("Which chats", "Pick the Telegram folder with your work chats, and/or a word that appears in their names.", [g, err], [go]);
+  } else if (step === "ai") {
+    obAi(go, err);
+  }
+}
+function obAi(go, err) {
+  const info = OB.info, avail = info.installed;
+  let ai = info.ai === "codex" && avail.codex ? "codex" : avail.claude ? "claude" : avail.codex ? "codex" : "claude";
+  const seg = el("div", "seg glass"), msg = el("div"), loginBtn = el("button", "btn-primary press");
+  const names = { claude: "Claude", codex: "Codex" };
+  const paint = () => {
+    for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.ai === ai));
+    loginBtn.textContent = "Log In to " + names[ai];
+    loginBtn.disabled = !avail[ai];
+    msg.replaceChildren(avail[ai] ? el("p", "ob-why", ai === "claude" ? "A Claude page opens in your browser. Approve it, then come back here." : "A ChatGPT page opens in your browser. Approve it, then come back here.")
+      : (() => { const p = el("p", "ob-err"); p.append(names[ai] + " isn't installed on this Mac. ", Object.assign(el("a", "link", "Install it"), { href: ai === "claude" ? "https://docs.claude.com/en/docs/claude-code" : "https://developers.openai.com/codex", target: "_blank", rel: "noopener" }), ", then reload this page."); return p; })());
+  };
+  for (const key of ["claude", "codex"]) { const b = el("button", "press", names[key]); b.dataset.ai = key; b.onclick = () => { ai = key; paint(); }; seg.append(b); }
+  const finish = async () => {
+    msg.replaceChildren(el("p", "ob-wait", "Checking the connection…"));
+    const r = await api("/api/settings/test-ai", { method: "POST", body: "{}" });
+    if (!r.ok) { msg.replaceChildren(el("p", "ob-err", r.message)); return; }
+    obDone(names[ai]);
+  };
+  const poll = async () => {
+    const st = await api("/api/setup/ai");
+    if (st.done) return finish();
+    if (st.error && !st.running) { msg.replaceChildren(el("p", "ob-err", st.error)); return; }
+    const parts = [el("p", "ob-wait", "Waiting for you to approve the login in your browser…")];
+    if (st.url) { const p = el("p", "ob-why"); p.append("No page opened? ", Object.assign(el("a", "link", "Open the login page"), { href: st.url, target: "_blank", rel: "noopener" }), "."); parts.push(p); }
+    if (st.needs_code) {
+      const g = el("div", "s-group"), [r, code] = obInput("Code", { placeholder: "Only if the page shows a code" }), send = el("button", "btn-plain press", "Send Code");
+      g.append(r); send.onclick = () => obCall(send, err, () => api("/api/setup/ai/code", { method: "POST", body: JSON.stringify({ code: code.value }) }));
+      parts.push(g, send);
+    }
+    if (!msg.querySelector("input")) msg.replaceChildren(...parts);
+    setTimeout(poll, 2000);
+  };
+  loginBtn.onclick = () => obCall(loginBtn, err, async () => {
+    await api("/api/setup/ai", { method: "POST", body: JSON.stringify({ ai }) });
+    poll();
+  });
+  const paste = el("details", "i-more"), tokG = el("div", "s-group"), [tr, tok] = obInput("Token", { type: "password", placeholder: "sk-ant-…" }), useTok = el("button", "btn-plain press", "Use Token");
+  tokG.append(tr); paste.append(el("summary", null, "Use a token instead"), el("p", "ob-why", "Run claude setup-token in Terminal and paste the token here."), tokG, useTok);
+  useTok.onclick = () => obCall(useTok, err, async () => { await api("/api/setup/ai/token", { method: "POST", body: JSON.stringify({ token: tok.value }) }); finish(); });
+  paint();
+  obShell("Your AI", "Your own Claude or ChatGPT subscription writes the cards. No API key, no extra cost.", [seg, msg, err], [loginBtn]);
+  if (ai === "claude") $("onboard").querySelector(".ob").insertBefore(paste, $("onboard").querySelector(".ob-actions").nextSibling);
+}
+
+function obDone(aiName) {   /* setup finished: confirm, then open the board by itself after 5 seconds */
+  const d = $("onboard"), wrap = el("div", "insp-scroll ob ob-done"), check = el("div", "ob-check"), line = el("p", "ob-why"), err = el("p", "ob-err");
+  check.innerHTML = RING.done;
+  let n = 5, timer = null, leaving = false;
+  const tick = () => { line.textContent = `${aiName} is connected. Opening your board in ${n} second${n === 1 ? "" : "s"}.`; };
+  const open = el("button", "btn-primary press", "Open My Board");
+  const go = async () => {
+    if (leaving) return;
+    leaving = true; clearInterval(timer); open.disabled = true;
+    try { await api("/api/setup/finish", { method: "POST", body: "{}" }); }
+    catch (e) { err.textContent = e.message; open.disabled = false; leaving = false; return; }
+    d.close(); api("/api/sweep", { method: "POST", body: "{}" }).catch(() => {}); load();
+  };
+  open.onclick = go;
+  const row = el("div", "ob-actions"); row.append(open);
+  tick();
+  wrap.append(check, el("h2", null, "You're all set"), line, row, err);
+  d.replaceChildren(el("div", "grabber"), wrap);
+  timer = setInterval(() => { n -= 1; if (n <= 0) go(); else tick(); }, 1000);
+}
+
+async function load() {
+  try { data = await api("/api/items"); render(); if (data.setup && !$("onboard").open) openOnboarding(); }
+  catch { setStatus("The board's server isn't running on this Mac.", true); }
+}
+function setStatus(text, bad) { for (const id of ["status", "pstatus"]) { const s = $(id); s.textContent = text; s.className = "status" + (id === "pstatus" ? " p-status" : "") + (bad ? " bad" : ""); } }
+function render() { renderStatus(); renderNav(); renderBoard(); renderInsp(); }
+
+function renderStatus() {
+  const lr = data.last_run, btn = $("check");
+  btn.innerHTML = GLYPH.refresh; btn.disabled = data.sweeping; btn.classList.toggle("spin", !!data.sweeping);
+  if (data.sweeping) return setStatus("Checking your chats…");
+  if (data.offline) return setStatus("Offline. Checks resume when you're back online.");
+  if (data.last_error || (lr && lr.ok === false)) return setStatus("The last check failed. It tries again in a few minutes.", true);
+  if (!lr) return setStatus("Not checked yet.");
+  setStatus(`Checked ${ago(lr.at)}`);
+}
+
+const itemsIn = (key) => data.items.filter((it) => it.state === key).sort((a, b) =>
+  (key === "your_move" && (b.urgency === "today") - (a.urgency === "today")) || lastTime(b).localeCompare(lastTime(a)));
+
+function renderNav() {
+  const nav = $("nav"); nav.replaceChildren();
+  const bar = $("tabbar"); bar.replaceChildren();
+  const add = (key, label, icon, n) => {
+    const b = el("button", "nav-item press");
+    b.setAttribute("aria-current", String(view === key));
+    b.append(sym(icon), el("span", null, label), el("span", "count", n == null ? "" : String(n)));
+    b.onclick = () => { view = key; renderNav(); renderBoard(); };
+    nav.append(b);
+  };
+  add("board", "Board", OUT.board, null);
+  for (const c of COLS) {
+    const n = itemsIn(c.key).length;
+    add(c.key, c.tab, OUT[c.key], n);
+    const t = el("button", "press");
+    t.setAttribute("aria-current", String(tab === c.key));
+    t.setAttribute("aria-label", `${c.name}, ${n}`);
+    t.append(sym(FILLED[c.key], true), el("span", null, c.short || c.tab));
+    if (n && c.key !== "done") t.append(el("span", "badge", String(n)));
+    t.onclick = () => { tab = c.key; renderNav(); renderBoard(); };
+    bar.append(t);
+  }
+}
+
+function renderBoard() {
+  const board = $("board"); board.replaceChildren();
+  const phone = isPhone();
+  const keys = phone ? COLS.map((c) => c.key) : (view === "board" ? COLS.map((c) => c.key) : [view]);
+  board.classList.toggle("single", !phone && view !== "board");
+  $("boardTitle").textContent = phone ? COLS.find((c) => c.key === tab).name : (view === "board" ? "Board" : COLS.find((c) => c.key === view).name);
+  for (const key of keys) {
+    const c = COLS.find((x) => x.key === key), items = itemsIn(key);
+    const col = el("section", "col" + (phone && tab === key ? " shown" : ""));
+    col.setAttribute("aria-label", c.name);
+    const head = el("div", "col-head");
+    head.append(el("h3", null, c.name), el("span", "n", String(items.length)));
+    col.append(head);
+    const ul = el("ul", "cards");
+    const shown = key === "done" ? items.slice(0, 30) : items;
+    if (!items.length) ul.append(el("li", "empty mat", c.empty));
+    for (const it of shown) ul.append(card(it));
+    if (shown.length < items.length) ul.append(el("li", "more", `${items.length - shown.length} older not shown`));
+    col.append(ul);
+    col.addEventListener("dragover", (e) => { if (dragId) { e.preventDefault(); col.classList.add("drop"); } });
+    col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("drop"); });
+    col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("drop"); const it = data.items.find((x) => x.id === dragId); if (it && it.state !== key) move(it, key); });
+    board.append(col);
+  }
+}
+
+function card(it) {
+  const li = el("li");
+  const c = el("div", "card mat press" + (it.state === "done" ? " is-done" : ""));
+  c.dataset.id = it.id; c.tabIndex = 0; c.draggable = true;
+  c.setAttribute("role", "button");
+  c.setAttribute("aria-current", String(selected === it.id));
+  const ring = el("button", "ring " + it.state);
+  ring.innerHTML = RING[it.state];
+  ring.setAttribute("aria-label", it.state === "done" ? "Reopen" : "Mark Done");
+  ring.title = it.state === "done" ? "Reopen" : "Mark Done";
+  ring.onclick = (e) => { e.stopPropagation(); move(it, it.state === "done" ? "your_move" : "done"); };
+  const body = el("div", "c-body");
+  const line = el("div", "c-line"); line.append(el("span", "c-chat", it.chat_title));
+  if (it.urgency === "today" && it.state !== "done") line.append(el("span", "c-due", "Due today"));
+  body.append(line, linked("div", "c-title", it.title));
+  const latest = latestOf(it);
+  if (it.note) { const r = el("div", "c-latest mine"); r.innerHTML = GLYPH.pencil; r.append(linked("span", "t", it.note)); r.title = "Your note"; body.append(r); }
+  else if (latest) { const r = el("div", "c-latest"); r.append(el("span", "dot " + (isYou(latest) ? "you" : "them")), linked("span", "t", latest)); body.append(r); }
+  c.append(ring, body);
+  c.onclick = () => open(it.id);
+  c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(it.id); } };
+  c.addEventListener("dragstart", (e) => { dragId = it.id; c.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.id); });
+  c.addEventListener("dragend", () => { dragId = null; c.classList.remove("dragging"); });
+  li.append(c);
+  return li;
+}
+
+function open(id) {
+  if (selected !== id) detailsOpen = false;
+  selected = id;
+  for (const c of document.querySelectorAll(".card")) c.setAttribute("aria-current", String(c.dataset.id === id));
+  renderInsp(true);
+  if (!$("sheet").open) $("sheet").showModal();
+}
+function closeInsp() { if ($("sheet").open) $("sheet").close(); }
+$("sheet").addEventListener("close", () => { if ($("sheet").open) return;
+  flushSaves();   /* a late close event must not wipe a sheet that was opened again */
+  selected = null; $("sheet").replaceChildren(); renderBoard(); });
+$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeInsp(); });   /* click on the dimmed backdrop */
+(() => {   /* phone: swipe down on the top of the sheet to dismiss */
+  let y0 = null;
+  $("sheet").addEventListener("touchstart", (e) => { y0 = e.target.closest(".insp-bar, .grabber") ? e.touches[0].clientY : null; }, { passive: true });
+  $("sheet").addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) closeInsp(); y0 = null; }, { passive: true });
+})();
+function grow(ta) { const max = innerHeight * .35; ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, max) + "px"; ta.style.overflowY = ta.scrollHeight > max ? "auto" : "hidden"; }
+
+let detailsOpen = false;
+function renderInsp(force) {
+  const d = $("sheet");
+  const it = data.items.find((x) => x.id === selected);
+  if (!it) { closeInsp(); return; }
+  const ae = document.activeElement;
+  if (!force && ((ae && ae.tagName === "TEXTAREA" && d.contains(ae) && ae.dataset.id === it.id) || [...saves.keys()].some((k) => k.endsWith(":" + it.id)))) return;
+  const old = d.querySelector(".insp-scroll");
+  const keepScroll = old && old.dataset.id === it.id ? old.scrollTop : 0;
+  d.replaceChildren();
+
+  const bar = el("div", "insp-bar");
+  const close = el("button", "icon-btn glass press close"); close.innerHTML = GLYPH.close; close.setAttribute("aria-label", "Close"); close.title = "Close"; close.onclick = closeInsp;
+  const seg = el("div", "seg glass"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Move to");
+  for (const c of COLS) { const b = el("button", "press", isPhone() ? c.short || c.tab : c.tab); b.setAttribute("aria-label", c.name); b.setAttribute("aria-pressed", String(it.state === c.key)); b.onclick = () => move(it, c.key); seg.append(b); }
+  bar.append(close, seg);
+
+  /* first: what to do, the latest news, the reply. Everything else sits behind Details. */
+  const sc = el("div", "insp-scroll"); sc.dataset.id = it.id;
+  const chat = el("div", "i-chat"); chat.append(el("span", null, it.chat_title));
+  if (it.link) { const a = el("a", null, "Open in Telegram"); a.href = it.link; a.target = "_blank"; a.rel = "noopener"; chat.append(a); }
+  sc.append(chat, linked("h2", "i-title", it.title));
+  const latest = latestOf(it);
+  if (latest) { const p = el("p", "i-latest"); p.append(el("span", "dot " + (isYou(latest) ? "you" : "them")), linked("span", null, latest)); sc.append(p); }
+  sc.append(noteField(it));
+  if (it.state === "your_move") sc.append(composer(it));
+
+  const more = el("div", "i-more-body");
+  const tl = it.timeline || [];
+  if (tl.length > 1) { const ul = el("ul", "tl"); for (const t of tl.slice(1)) ul.append(linked("li", null, t)); more.append(el("h3", "i-h", "Earlier"), ul); }
+  const thread = el("div", "thread");
+  if (it.key_quote) { thread.append(el("p", "from", who(it.asked_by))); const q = el("div", "bubble in"); q.append(...linkify(it.key_quote)); thread.append(q); }
+  for (const m of it.sent || []) thread.append(linked("div", "bubble sent", m.text), el("span", "stamp", "Sent " + ago(m.at)));
+  if (thread.childNodes.length) more.append(el("h3", "i-h", "In the chat"), thread);
+  if (it.context) more.append(el("h3", "i-h", "Background"), linked("p", "i-context", it.context));
+  if (more.childNodes.length) {
+    const det = el("details", "i-more"); det.open = detailsOpen;
+    det.ontoggle = () => { detailsOpen = det.open; };
+    det.append(el("summary", null, "Details"), more);
+    sc.append(det);
+  }
+  const dis = el("button", "dismiss", "Not mine, remove");
+  dis.onclick = async () => {
+    try { await api("/api/items/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify({ dismissed: true }) }); data.items = data.items.filter((x) => x.id !== it.id); closeInsp(); renderNav(); }
+    catch (e) { setStatus("The card couldn't be removed: " + e.message, true); }
+  };
+  sc.append(dis);
+  d.append(el("div", "grabber"), bar, sc);
+  sc.scrollTop = keepScroll;
+  for (const a of sc.querySelectorAll("textarea")) requestAnimationFrame(() => grow(a));
+}
+
+function noteField(it) {
+  const box = el("div", "note"); box.innerHTML = GLYPH.pencil;
+  const key = "note:" + it.id;
+  const show = () => {
+    box.querySelector(".note-body")?.remove();
+    if (!(it.note || "").trim()) return edit(false);
+    const p = linked("p", "note-body note-text", it.note);
+    p.tabIndex = 0; p.setAttribute("role", "button"); p.setAttribute("aria-label", "Edit your note");
+    p.onclick = (e) => { if (!e.target.closest("a")) edit(true); };
+    p.onkeydown = (e) => { if (e.key === "Enter" && !e.target.closest("a")) { e.preventDefault(); edit(true); } };
+    box.append(p);
+  };
+  const edit = (focus) => {
+    box.querySelector(".note-body")?.remove();
+    const area = el("textarea", "note-body"); area.rows = 1; area.dataset.id = it.id; area.placeholder = "Add a note"; area.setAttribute("aria-label", "Your note");
+    area.value = it.note || "";
+    area.oninput = () => {
+      grow(area); it.note = area.value;
+      saveLater(key, async () => {
+        try { const r = await api("/api/items/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify({ note: area.value }) }); it.note = r.note; renderBoard(); }
+        catch (e) { setStatus("Your note couldn't be saved: " + e.message, true); }
+      });
+    };
+    area.onblur = () => { flushSave(key); if (area.value.trim() && area.isConnected) show(); };
+    let w = 0;
+    new ResizeObserver(() => { if (area.clientWidth !== w) { w = area.clientWidth; grow(area); } }).observe(area);
+    box.append(area);
+    if (focus) { area.focus(); area.setSelectionRange(area.value.length, area.value.length); }
+    requestAnimationFrame(() => grow(area));
+  };
+  box.addEventListener("click", (e) => { if (e.target === box || e.target.closest("svg")) { const ta = box.querySelector("textarea"); ta ? ta.focus() : edit(true); } });
+  show();
+  return box;
+}
+
+function composer(it) {
+  const wrap = el("div", "composer-wrap"), comp = el("div", "composer");
+  const area = el("textarea"); area.rows = 1; area.dataset.id = it.id; area.setAttribute("aria-label", "Your reply"); area.placeholder = "Reply in " + it.chat_title;
+  area.value = it.draft_edit ?? it.draft_reply ?? "";
+  const send = el("button", "send press"); send.innerHTML = GLYPH.send; send.setAttribute("aria-label", "Send Reply"); send.title = "Send Reply (⌘↩)";
+  const hint = el("p", "hint bad"); hint.hidden = true;
+  const refresh = () => {
+    const v = area.value.trim(); send.disabled = !v || PLACEHOLDER.test(v);
+    hint.hidden = !PLACEHOLDER.test(v); hint.textContent = "Fill in the [brackets] to send.";
+  };
+  area.oninput = () => {
+    grow(area); refresh();
+    saveLater("draft:" + it.id, async () => {
+      try { const r = await api("/api/items/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify({ draft_edit: area.value }) }); it.draft_edit = r.draft_edit; }
+      catch (e) { hint.hidden = false; hint.textContent = "Not saved: " + e.message; }
+    });
+  };
+  area.onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); confirmSend(it, area.value); } };
+  send.onclick = () => confirmSend(it, area.value);
+  comp.append(area, send); wrap.append(comp, hint);
+  let w = 0;   /* re-fit the box when its width changes (a scrollbar appears, the window resizes) */
+  new ResizeObserver(() => { if (area.clientWidth !== w) { w = area.clientWidth; grow(area); } }).observe(area);
+  refresh();
+  return wrap;
+}
+
+async function move(it, st, isUndo) {
+  const prev = it.state;
+  try {
+    Object.assign(it, await api("/api/items/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify({ state: st }) }));
+    if (!isUndo) undo.push({ id: it.id, state: prev });
+    renderNav(); renderBoard(); renderInsp(true);
+  } catch (e) { setStatus("The card couldn't be moved: " + e.message, true); }
+}
+
+function confirmSend(it, text) {
+  text = text.trim(); if (!text || PLACEHOLDER.test(text)) return;
+  pending = { it, text };
+  $("cTitle").textContent = `Send to ${it.chat_title}?`;
+  $("cNote").textContent = it.reply_to_msg_id && it.asked_by !== data.me ? `It posts as you, as a reply to ${it.asked_by}.` : "It posts as you.";
+  $("cText").textContent = text; $("cErr").hidden = true;
+  $("confirm").showModal(); $("cSend").focus();
+}
+$("cCancel").onclick = () => { pending = null; $("confirm").close(); };
+$("cSend").onclick = async () => {
+  if (!pending) return;
+  const { it, text } = pending, b = $("cSend");
+  b.disabled = true; b.textContent = "Sending…";
+  try { await api("/api/items/" + encodeURIComponent(it.id) + "/send", { method: "POST", body: JSON.stringify({ text }) }); $("confirm").close(); pending = null; await load(); renderInsp(true); }
+  catch (e) { $("cErr").textContent = "Not sent: " + e.message; $("cErr").hidden = false; }
+  finally { b.disabled = false; b.textContent = "Send"; }
+};
+/* ---------- settings sheet ---------- */
+function sRow(label, input) { const r = el("label", "s-row"); r.append(el("span", null, label), input); return r; }
+function sSave(key, value, foot) {
+  saveLater("settings:" + key, async () => {
+    try { await api("/api/settings", { method: "PATCH", body: JSON.stringify({ [key]: value() }) }); if (foot) foot.classList.remove("bad"); }
+    catch (e) { if (foot) { foot.textContent = "Not saved: " + e.message; foot.classList.add("bad"); } }
+  });
+}
+function sText(key, value, placeholder, footText) {
+  const g = el("div", "s-group"), ta = el("textarea", "s-text"), foot = el("p", "s-foot", footText);
+  ta.value = value || ""; ta.placeholder = placeholder; ta.setAttribute("aria-label", key === "team" ? "Who is who" : "Your rules");
+  const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };   /* grows fully; the sheet scrolls */
+  ta.oninput = () => { fit(); sSave(key, () => ta.value, foot); };
+  new ResizeObserver(fit).observe(ta); requestAnimationFrame(fit);
+  g.append(ta);
+  return [g, foot];
+}
+async function openSettings() {
+  const d = $("settings");
+  if (!d.open) d.showModal();
+  let s;
+  try { s = await api("/api/settings"); }
+  catch (e) { d.replaceChildren(el("p", "s-foot bad", "Settings couldn't load: " + e.message)); return; }
+  const bar = el("div", "insp-bar");
+  const close = el("button", "icon-btn glass press close"); close.innerHTML = GLYPH.close; close.setAttribute("aria-label", "Close"); close.onclick = () => d.close();
+  bar.append(close, el("h2", "s-title", "Settings"));
+  const sc = el("div", "insp-scroll");
+
+  sc.append(el("h3", "i-h", "Who is who"), ...sText("team", s.team, "Sam (@sam): CEO, handles payments\nAlex (@alex): posts from the company account", "One line per person: name, handle, what they do."));
+  sc.append(el("h3", "i-h", "Your rules"), ...sText("rules", s.rules, "Payment requests are Sam's, not mine.", "One rule per line. Add one whenever a card is wrong."));
+
+  const about = el("div", "s-group");
+  for (const [key, label, ph] of [["name", "Name", "First name"], ["handle", "Telegram", "@handle"], ["role", "Role", "BD lead at your company"]]) {
+    const i = el("input"); i.value = s[key] || ""; i.placeholder = ph; i.autocomplete = "off";
+    i.oninput = () => sSave(key, () => i.value);
+    about.append(sRow(label, i));
+  }
+  sc.append(el("h3", "i-h", "About you"), about, el("p", "s-foot", "The AI uses this to know which asks are yours."));
+
+  const chats = el("div", "s-group"), folderFoot = el("p", "s-foot", "Read every chat in this folder, plus every chat whose name contains the word.");
+  const folder = el("select"); folder.append(new Option("None", ""));
+  if (s.folder_id != null) folder.append(new Option("Folder " + s.folder_id, String(s.folder_id)));
+  folder.value = s.folder_id == null ? "" : String(s.folder_id);
+  folder.onchange = () => sSave("folder_id", () => folder.value, folderFoot);
+  const match = el("input"); match.value = s.name_match || ""; match.placeholder = "e.g. acme"; match.oninput = () => sSave("name_match", () => match.value, folderFoot);
+  const skip = el("input"); skip.value = (s.exclude_titles || []).join(", "); skip.placeholder = "None";
+  skip.oninput = () => sSave("exclude_titles", () => skip.value.split(","), folderFoot);
+  chats.append(sRow("Folder", folder), sRow("Names containing", match), sRow("Skip", skip));
+  sc.append(el("h3", "i-h", "Chats"), chats, folderFoot);
+  api("/api/folders").then((r) => {
+    const keep = folder.value; folder.replaceChildren(new Option("None", ""));
+    for (const f of r.folders) folder.append(new Option(f.title, String(f.id)));
+    if (r.offline && keep) folder.append(new Option("Folder " + keep, keep));
+    folder.value = keep;
+  }).catch(() => {});
+
+  const aiFoot = el("p", "s-foot", "Runs on your own subscription.");
+  const seg = el("div", "seg glass"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "AI");
+  for (const [key, label] of [["claude", "Claude"], ["codex", "Codex"]]) {
+    const b = el("button", "press", label); b.setAttribute("aria-pressed", String(s.ai === key));
+    if (!s.available[key]) { b.setAttribute("aria-disabled", "true"); b.title = label + " isn't installed on this Mac"; }
+    b.onclick = async () => {
+      if (!s.available[key]) { aiFoot.textContent = label + " isn't installed on this Mac."; aiFoot.className = "s-foot bad"; return; }
+      try { s = await api("/api/settings", { method: "PATCH", body: JSON.stringify({ ai: key }) }); for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); aiFoot.textContent = "Switched to " + label + ". Press Test to check your login."; aiFoot.className = "s-foot"; }
+      catch (e) { aiFoot.textContent = e.message; aiFoot.className = "s-foot bad"; }
+    };
+    seg.append(b);
+  }
+  const test = el("button", "s-test press", "Test");
+  test.onclick = async () => {
+    test.disabled = true; aiFoot.textContent = "Asking the AI…"; aiFoot.className = "s-foot";
+    try { const r = await api("/api/settings/test-ai", { method: "POST", body: "{}" }); aiFoot.textContent = r.ok ? "Connected." : r.message; aiFoot.className = "s-foot" + (r.ok ? "" : " bad"); }
+    catch (e) { aiFoot.textContent = e.message; aiFoot.className = "s-foot bad"; }
+    finally { test.disabled = false; }
+  };
+  const aiRow = el("div", "s-ai"); aiRow.append(seg, test);
+  sc.append(el("h3", "i-h", "AI"), aiRow, aiFoot, el("p", "s-foot", "Changes apply from the next check."));
+
+  d.replaceChildren(el("div", "grabber"), bar, sc);
+}
+$("settings").addEventListener("close", () => { flushSaves(); $("settings").replaceChildren(); });
+$("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
+for (const id of ["openSettings", "openSettingsPhone"]) $(id).onclick = openSettings;
+$("openSettings").append(sym(OUT.settings), el("span", null, "Settings"));
+$("openSettingsPhone").append(sym(OUT.settings));
+document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === ",") { e.preventDefault(); openSettings(); } });
+
+$("check").onclick = async () => {
+  try { await api("/api/sweep", { method: "POST", body: "{}" }); data.sweeping = true; renderStatus(); setTimeout(load, 4000); }
+  catch (e) { setStatus("The check couldn't start: " + e.message, true); }
+};
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("textarea, dialog")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && undo.length) {   /* undo the last move */
+    e.preventDefault(); const u = undo.pop(); const it = data.items.find((x) => x.id === u.id); if (it) move(it, u.state, true);
+  }
+});
+matchMedia("(max-width: 47.5rem)").addEventListener("change", render);
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
