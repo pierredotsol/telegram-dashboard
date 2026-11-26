@@ -82,6 +82,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* a class with display:flex must never un-hide an element */
 html, body { margin: 0; height: 100%; }
 body { color: var(--label); background: var(--wall-base); font: 400 var(--body)/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
 button, textarea { font: inherit; color: inherit; }
@@ -926,7 +927,7 @@ function sText(key, value, placeholder, footText) {
   g.append(ta);
   return [g, foot];
 }
-async function openSettings() {
+async function openSettings(target) {   /* target "updates": opened from the Update Available hint */
   const d = $("settings");
   if (!d.open) d.showModal();
   let s;
@@ -988,10 +989,11 @@ async function openSettings() {
   const aiRow = el("div", "s-ai"); aiRow.append(seg, test);
   sc.append(el("h3", "i-h", "AI"), aiRow, aiFoot, el("p", "s-foot", "Changes apply from the next check."));
   const upd = el("section"); upd.setAttribute("aria-label", "Updates");
-  if (data.update_available) sc.prepend(upd); else sc.append(upd);
+  if (target === "updates" || data.update_available) sc.prepend(upd); else sc.append(upd);
   updatesSection(upd);
 
   d.replaceChildren(el("div", "grabber"), bar, sc);
+  if (target === "updates") sc.scrollTop = 0;   /* Updates sits first: no scroll animation needed (motion.md) */
 }
 function updatesSection(box, refresh) {
   const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -1030,6 +1032,9 @@ function updatesSection(box, refresh) {
     }
     parts.push(row, foot);
     box.replaceChildren(...parts);
+    if (st.state !== "checking" && st.state !== "offline" && !!data.update_available !== isNew) {
+      data.update_available = isNew; renderUpdateHint();   /* sidebar and Settings always say the same */
+    }
   };
   draw({ state: "checking" });
   api("/api/update" + (refresh ? "?refresh=1" : "")).then(draw).catch((e) => draw({ state: "offline", message: e.message }));
@@ -1041,7 +1046,7 @@ async function waitForRestart() {   /* the server stops and the LaunchAgent star
   }
   location.reload();
 }
-$("openUpdate").onclick = openSettings;
+$("openUpdate").onclick = () => openSettings("updates");
 $("openUpdate").append(sym(OUT.update), el("span", null, "Update Available"));
 $("settings").addEventListener("close", () => { flushSaves(); $("settings").replaceChildren(); });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
